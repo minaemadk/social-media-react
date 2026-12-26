@@ -198,33 +198,6 @@ export default function Register() {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
-            <span className={labelClass}>Confirm password</span>
-            <div className="relative">
-              <ShieldCheck size={16} className={iconClass} />
-              <input
-                {...register("rePassword")}
-                type={showRePassword ? "text" : "password"}
-                autoComplete="new-password"
-                placeholder="••••••••"
-                className={`${fieldClass} pr-10`}
-              />
-              <button
-                type="button"
-                onClick={() => setShowRePassword((value) => !value)}
-                className="absolute top-1/2 right-2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-                aria-label={showRePassword ? "Hide password" : "Show password"}
-              >
-                {showRePassword ? <EyeOff size={15} /> : <Eye size={15} />}
-              </button>
-            </div>
-            {errors.rePassword && (
-              <span className="mt-1.5 block text-xs font-semibold text-rose-600">
-                {errors.rePassword.message}
-              </span>
-            )}
-          </label>
-
-          <label className="block">
             <span className={labelClass}>Password</span>
             <div className="relative">
               <KeyRound size={16} className={iconClass} />
@@ -247,6 +220,33 @@ export default function Register() {
             {errors.password && (
               <span className="mt-1.5 block text-xs font-semibold text-rose-600">
                 {errors.password.message}
+              </span>
+            )}
+          </label>
+
+          <label className="block">
+            <span className={labelClass}>Confirm password</span>
+            <div className="relative">
+              <ShieldCheck size={16} className={iconClass} />
+              <input
+                {...register("rePassword")}
+                type={showRePassword ? "text" : "password"}
+                autoComplete="new-password"
+                placeholder="••••••••"
+                className={`${fieldClass} pr-10`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowRePassword((value) => !value)}
+                className="absolute top-1/2 right-2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                aria-label={showRePassword ? "Hide password" : "Show password"}
+              >
+                {showRePassword ? <EyeOff size={15} /> : <Eye size={15} />}
+              </button>
+            </div>
+            {errors.rePassword && (
+              <span className="mt-1.5 block text-xs font-semibold text-rose-600">
+                {errors.rePassword.message}
               </span>
             )}
           </label>
