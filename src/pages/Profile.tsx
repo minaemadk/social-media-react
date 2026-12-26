@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { z } from "zod";
 import {
   Bookmark,
@@ -20,36 +20,42 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuth } from "../context/AuthContext";
-import { followUser, getBookmarks, getMyProfile, getUserProfile, uploadPhoto } from "../serives/UserServies";
-import { changePassword } from "../serives/UserServies";
-import { userPosts } from "../serives/PostServies";
+import {
+  changePassword,
+  followUser,
+  getBookmarks,
+  getMyProfile,
+  getUserProfile,
+  uploadPhoto,
+} from "../serives/UserServies";
 import { getApiError } from "../serives/api";
-import type { IPost, IUser } from "../types/postsType";
-import { cn, fullDate, plural } from "../utils/format";
+import { userPosts } from "../serives/PostServies";
 import Avatar from "../components/Avatar";
-import PostCard from "../components/PostCard";
 import EmptyState from "../components/EmptyState";
 import Loader from "../components/Loader";
+import PostCard from "../components/PostCard";
+import type { IPost, IUser } from "../types/postsType";
+import { cn, fullDate, plural } from "../utils/format";
 
 const tabs = [
-  { key: "posts", label: "Posts", icon: FileText },
-  { key: "saved", label: "Saved", icon: Bookmark },
-  { key: "about", label: "About", icon: UserRound },
   { key: "settings", label: "Settings", icon: Settings },
+  { key: "about", label: "About", icon: UserRound },
+  { key: "saved", label: "Saved", icon: Bookmark },
+  { key: "posts", label: "Posts", icon: FileText },
 ] as const;
 
 type TabKey = (typeof tabs)[number]["key"];
 
 const passwordSchema = z
   .object({
-    password: z
+    newPassword: z
       .string()
       .min(8, "Password must be at least 8 characters")
       .regex(
         /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])/,
         "Use an uppercase letter, a lowercase letter, a number and a symbol",
       ),
-    newPassword: z
+    password: z
       .string()
       .min(8, "Password must be at least 8 characters")
       .regex(
@@ -64,59 +70,48 @@ const passwordSchema = z
 
 type PasswordForm = z.infer<typeof passwordSchema>;
 
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between gap-4 rounded-xl px-3 py-2.5 text-sm transition hover:bg-stone-50">
+      <span className="font-semibold text-stone-500">{label}</span>
+      <span className="truncate font-bold text-stone-800">{value}</span>
+    </div>
+  );
+}
+
 export default function Profile() {
-  const { id } = useParams();
-  const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
   const { user: me, refreshUser, logout } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { id } = useParams();
 
-  const [profile, setProfile] = useState<IUser | null>(null);
-  const [isFollowing, setIsFollowing] = useState(false);
-  const [loadingProfile, setLoadingProfile] = useState(true);
-  const [busyFollow, setBusyFollow] = useState(false);
-  const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
-
-  const [posts, setPosts] = useState<IPost[]>([]);
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [loadingPosts, setLoadingPosts] = useState(true);
-  const [saved, setSaved] = useState<IPost[]>([]);
-  const [loadingSaved, setLoadingSaved] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
+  const [loadingSaved, setLoadingSaved] = useState(false);
+  const [saved, setSaved] = useState<IPost[]>([]);
+  const [loadingPosts, setLoadingPosts] = useState(true);
+  const [totalPages, setTotalPages] = useState(1);
+  const [page, setPage] = useState(1);
+  const [posts, setPosts] = useState<IPost[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [busyFollow, setBusyFollow] = useState(false);
+  const [loadingProfile, setLoadingProfile] = useState(true);
+  const [isFollowing, setIsFollowing] = useState(false);
+  const [profile, setProfile] = useState<IUser | null>(null);
 
   const isOwnProfile = !id || id === me?._id;
   const activeTab = (searchParams.get("tab") as TabKey) || "posts";
 
   const {
-    register,
-    handleSubmit,
-    reset,
     formState: { errors },
+    reset,
+    handleSubmit,
+    register,
   } = useForm<PasswordForm>({
-    resolver: zodResolver(passwordSchema),
-    mode: "all",
     defaultValues: { password: "", newPassword: "" },
+    mode: "all",
+    resolver: zodResolver(passwordSchema),
   });
-
-  const loadProfile = useCallback(async () => {
-    try {
-      setLoadingProfile(true);
-
-      if (isOwnProfile) {
-        const data = await getMyProfile();
-        setProfile(data.user);
-      } else if (id) {
-        const data = await getUserProfile(id);
-        setProfile(data.user);
-        setIsFollowing(Boolean(data.isFollowing));
-      }
-    } catch (error) {
-      toast.error(getApiError(error, "Could not load this profile."));
-    } finally {
-      setLoadingProfile(false);
-    }
-  }, [id, isOwnProfile]);
 
   const loadPosts = useCallback(
     async (nextPage: number) => {
@@ -140,13 +135,32 @@ export default function Profile() {
     [id, isOwnProfile, me?._id],
   );
 
-  useEffect(() => {
-    void loadProfile();
-  }, [loadProfile]);
+  const loadProfile = useCallback(async () => {
+    try {
+      setLoadingProfile(true);
+
+      if (isOwnProfile) {
+        const data = await getMyProfile();
+        setProfile(data.user);
+      } else if (id) {
+        const data = await getUserProfile(id);
+        setProfile(data.user);
+        setIsFollowing(Boolean(data.isFollowing));
+      }
+    } catch (error) {
+      toast.error(getApiError(error, "Could not load this profile."));
+    } finally {
+      setLoadingProfile(false);
+    }
+  }, [id, isOwnProfile]);
 
   useEffect(() => {
     void loadPosts(1);
   }, [loadPosts]);
+
+  useEffect(() => {
+    void loadProfile();
+  }, [loadProfile]);
 
   useEffect(() => {
     if (activeTab !== "saved" || !isOwnProfile) return;
@@ -170,24 +184,18 @@ export default function Profile() {
     };
   }, [activeTab, isOwnProfile]);
 
-  async function toggleFollow() {
-    const targetId = id || profile?._id;
-    if (!targetId) return;
-
+  async function onChangePassword(values: PasswordForm) {
     try {
-      setBusyFollow(true);
-      const result = await followUser(targetId);
-      setIsFollowing(result.following);
-      setProfile((current) =>
-        current
-          ? { ...current, followersCount: result.followersCount }
-          : current,
-      );
-      toast.success(result.following ? "Following" : "Unfollowed");
+      setSavingPassword(true);
+      const result = await changePassword(values.password, values.newPassword);
+      localStorage.setItem("TokenType", result.tokenType || "Bearer");
+      localStorage.setItem("UserToken", result.token);
+      reset();
+      toast.success("Password changed");
     } catch (error) {
-      toast.error(getApiError(error, "Could not update this follow."));
+      toast.error(getApiError(error, "Could not change the password."));
     } finally {
-      setBusyFollow(false);
+      setSavingPassword(false);
     }
   }
 
@@ -209,18 +217,24 @@ export default function Profile() {
     }
   }
 
-  async function onChangePassword(values: PasswordForm) {
+  async function toggleFollow() {
+    const targetId = id || profile?._id;
+    if (!targetId) return;
+
     try {
-      setSavingPassword(true);
-      const result = await changePassword(values.password, values.newPassword);
-      localStorage.setItem("UserToken", result.token);
-      localStorage.setItem("TokenType", result.tokenType || "Bearer");
-      reset();
-      toast.success("Password changed");
+      setBusyFollow(true);
+      const result = await followUser(targetId);
+      setIsFollowing(result.following);
+      setProfile((current) =>
+        current
+          ? { ...current, followersCount: result.followersCount }
+          : current,
+      );
+      toast.success(result.following ? "Following" : "Unfollowed");
     } catch (error) {
-      toast.error(getApiError(error, "Could not change the password."));
+      toast.error(getApiError(error, "Could not update this follow."));
     } finally {
-      setSavingPassword(false);
+      setBusyFollow(false);
     }
   }
 
@@ -265,8 +279,8 @@ export default function Profile() {
     <div className="mx-auto max-w-3xl space-y-4">
       <section className="overflow-hidden rounded-3xl border border-stone-200/70 bg-white shadow-soft">
         <div className="relative h-36 overflow-hidden bg-ink sm:h-44">
-          <div className="absolute -top-20 -left-12 h-56 w-56 rounded-full bg-ember-500/40 blur-3xl" />
           <div className="absolute -right-12 -bottom-24 h-64 w-64 rounded-full bg-moss-500/30 blur-3xl" />
+          <div className="absolute -top-20 -left-12 h-56 w-56 rounded-full bg-ember-500/40 blur-3xl" />
           <svg
             viewBox="0 0 720 80"
             preserveAspectRatio="none"
@@ -274,13 +288,13 @@ export default function Profile() {
             aria-hidden="true"
           >
             <path
-              d="M0 46C90 14 180 74 270 46S450 14 540 46 690 70 720 44"
+              d="M0 64C90 32 180 92 270 64S450 32 540 64 690 88 720 62"
               fill="none"
               stroke="currentColor"
               strokeWidth="2"
             />
             <path
-              d="M0 64C90 32 180 92 270 64S450 32 540 64 690 88 720 62"
+              d="M0 46C90 14 180 74 270 46S450 14 540 46 690 70 720 44"
               fill="none"
               stroke="currentColor"
               strokeWidth="2"
@@ -331,20 +345,20 @@ export default function Profile() {
                 <>
                   <button
                     type="button"
-                    onClick={() => fileRef.current?.click()}
-                    className="inline-flex items-center gap-2 rounded-xl border border-stone-200 px-3.5 py-2 text-sm font-bold text-stone-600 transition hover:border-ember-200 hover:text-ember-700"
-                  >
-                    <Camera size={15} />
-                    Change photo
-                  </button>
-
-                  <button
-                    type="button"
                     onClick={() => goToTab("settings")}
                     className="inline-flex items-center gap-2 rounded-xl bg-ember-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-ember-700"
                   >
                     <Settings size={15} />
                     Settings
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => fileRef.current?.click()}
+                    className="inline-flex items-center gap-2 rounded-xl border border-stone-200 px-3.5 py-2 text-sm font-bold text-stone-600 transition hover:border-ember-200 hover:text-ember-700"
+                  >
+                    <Camera size={15} />
+                    Change photo
                   </button>
                 </>
               ) : (
@@ -381,6 +395,13 @@ export default function Profile() {
             </p>
 
             <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-stone-500">
+              {isOwnProfile && profile.email && (
+                <span className="inline-flex items-center gap-1.5">
+                  <Mail size={13} />
+                  {profile.email}
+                </span>
+              )}
+
               {profile.createdAt && (
                 <span className="inline-flex items-center gap-1.5">
                   <CalendarDays size={13} />
@@ -390,19 +411,19 @@ export default function Profile() {
                   })}
                 </span>
               )}
-
-              {isOwnProfile && profile.email && (
-                <span className="inline-flex items-center gap-1.5">
-                  <Mail size={13} />
-                  {profile.email}
-                </span>
-              )}
             </div>
 
             <div className="mt-4 flex flex-wrap gap-2">
+              {isOwnProfile && (
+                <span className="inline-flex items-center gap-1.5 rounded-2xl bg-stone-50 px-3.5 py-2 text-xs font-bold text-stone-600">
+                  <Bookmark size={14} className="text-amber-500" />
+                  {profile.bookmarksCount ?? saved.length} saved
+                </span>
+              )}
+
               <span className="inline-flex items-center gap-1.5 rounded-2xl bg-stone-50 px-3.5 py-2 text-xs font-bold text-stone-600">
-                <FileText size={14} className="text-ember-600" />
-                {plural(posts.length, "post")}
+                <UserPlus size={14} className="text-ember-600" />
+                {profile.followingCount ?? 0} following
               </span>
 
               <span className="inline-flex items-center gap-1.5 rounded-2xl bg-stone-50 px-3.5 py-2 text-xs font-bold text-stone-600">
@@ -411,16 +432,9 @@ export default function Profile() {
               </span>
 
               <span className="inline-flex items-center gap-1.5 rounded-2xl bg-stone-50 px-3.5 py-2 text-xs font-bold text-stone-600">
-                <UserPlus size={14} className="text-ember-600" />
-                {profile.followingCount ?? 0} following
+                <FileText size={14} className="text-ember-600" />
+                {plural(posts.length, "post")}
               </span>
-
-              {isOwnProfile && (
-                <span className="inline-flex items-center gap-1.5 rounded-2xl bg-stone-50 px-3.5 py-2 text-xs font-bold text-stone-600">
-                  <Bookmark size={14} className="text-amber-500" />
-                  {profile.bookmarksCount ?? saved.length} saved
-                </span>
-              )}
             </div>
           </div>
         </div>
@@ -445,173 +459,8 @@ export default function Profile() {
         ))}
       </div>
 
-      {activeTab === "posts" && (
-        <div className="space-y-4">
-          {loadingPosts && <Loader label="Loading posts..." />}
-
-          {!loadingPosts && posts.length === 0 && (
-            <EmptyState
-              icon={FileText}
-              title="No posts yet"
-              description={
-                isOwnProfile
-                  ? "Share your first post from the feed."
-                  : "This account has not posted anything yet."
-              }
-            />
-          )}
-
-          {posts.map((post) => (
-            <PostCard
-              key={post._id}
-              post={post}
-              currentUserId={me?._id}
-              onDeleted={(deletedId) =>
-                setPosts((current) =>
-                  current.filter((item) => item._id !== deletedId),
-                )
-              }
-              onUpdated={(updated) =>
-                setPosts((current) =>
-                  current.map((item) =>
-                    item._id === updated._id ? { ...item, ...updated } : item,
-                  ),
-                )
-              }
-            />
-          ))}
-
-          {!loadingPosts && page < totalPages && (
-            <button
-              type="button"
-              onClick={() => void loadPosts(page + 1)}
-              className="w-full rounded-2xl border border-stone-200/70 bg-white py-3 text-sm font-semibold text-stone-600 shadow-soft transition hover:text-ember-700"
-            >
-              Load more posts
-            </button>
-          )}
-        </div>
-      )}
-
-      {activeTab === "saved" && (
-        <div className="space-y-4">
-          {loadingSaved && <Loader label="Loading saved posts..." />}
-
-          {!loadingSaved && saved.length === 0 && (
-            <EmptyState
-              icon={Bookmark}
-              title="Nothing saved yet"
-              description="Tap the bookmark icon on any post to keep it here."
-            />
-          )}
-
-          {saved.map((post) => (
-            <PostCard
-              key={post._id}
-              post={post}
-              currentUserId={me?._id}
-              onDeleted={(deletedId) =>
-                setSaved((current) =>
-                  current.filter((item) => item._id !== deletedId),
-                )
-              }
-            />
-          ))}
-        </div>
-      )}
-
-      {activeTab === "about" && (
-        <section className="space-y-2 rounded-3xl border border-stone-200/70 bg-white p-5 shadow-soft">
-          <h2 className="mb-3 text-sm font-semibold tracking-wide text-stone-900 uppercase">
-            About
-          </h2>
-
-          <Row label="Full name" value={profile.name} />
-          <Row label="Username" value={`@${profile.username}`} />
-          {isOwnProfile && <Row label="Email" value={profile.email || "-"} />}
-          {profile.gender && (
-            <Row
-              label="Gender"
-              value={profile.gender === "male" ? "Male" : "Female"}
-            />
-          )}
-          {profile.dateOfBirth && (
-            <Row
-              label="Date of birth"
-              value={new Date(profile.dateOfBirth).toLocaleDateString(undefined, {
-                day: "numeric",
-                month: "long",
-                year: "numeric",
-              })}
-            />
-          )}
-          {profile.createdAt && (
-            <Row label="Joined" value={fullDate(profile.createdAt)} />
-          )}
-          <Row label="Followers" value={String(profile.followersCount ?? 0)} />
-          <Row label="Following" value={String(profile.followingCount ?? 0)} />
-        </section>
-      )}
-
       {activeTab === "settings" && isOwnProfile && (
         <div className="space-y-4">
-          <section className="rounded-3xl border border-stone-200/70 bg-white p-5 shadow-soft">
-            <div className="mb-4 flex items-center gap-2">
-              <ShieldCheck size={18} className="text-ember-600" />
-              <h2 className="text-sm font-semibold tracking-wide text-stone-900 uppercase">
-                Change password
-              </h2>
-            </div>
-
-            <form
-              className="space-y-3"
-              onSubmit={handleSubmit(onChangePassword)}
-            >
-              <label className="block">
-                <span className="mb-1 block text-xs font-bold text-stone-600">
-                  Current password
-                </span>
-                <input
-                  {...register("password")}
-                  type="password"
-                  autoComplete="current-password"
-                  className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-sm text-stone-800 outline-none transition focus:border-ember-300 focus:bg-white focus:ring-4 focus:ring-ember-100"
-                />
-                {errors.password && (
-                  <span className="mt-1 block text-xs font-semibold text-rose-600">
-                    {errors.password.message}
-                  </span>
-                )}
-              </label>
-
-              <label className="block">
-                <span className="mb-1 block text-xs font-bold text-stone-600">
-                  New password
-                </span>
-                <input
-                  {...register("newPassword")}
-                  type="password"
-                  autoComplete="new-password"
-                  className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-sm text-stone-800 outline-none transition focus:border-ember-300 focus:bg-white focus:ring-4 focus:ring-ember-100"
-                />
-                {errors.newPassword && (
-                  <span className="mt-1 block text-xs font-semibold text-rose-600">
-                    {errors.newPassword.message}
-                  </span>
-                )}
-              </label>
-
-              <button
-                type="submit"
-                disabled={savingPassword}
-                className="inline-flex items-center gap-2 rounded-xl bg-ember-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-ember-700 disabled:opacity-60"
-              >
-                {savingPassword && <Loader2 size={16} className="animate-spin" />}
-                Update password
-              </button>
-            </form>
-          </section>
-
           <section className="flex items-center justify-between rounded-3xl border border-stone-200/70 bg-white p-5 shadow-soft">
             <div>
               <p className="text-sm font-semibold text-stone-900">Sign out</p>
@@ -629,17 +478,173 @@ export default function Profile() {
               Sign out
             </button>
           </section>
+
+          <section className="rounded-3xl border border-stone-200/70 bg-white p-5 shadow-soft">
+            <div className="mb-4 flex items-center gap-2">
+              <ShieldCheck size={18} className="text-ember-600" />
+              <h2 className="text-sm font-semibold tracking-wide text-stone-900 uppercase">
+                Change password
+              </h2>
+            </div>
+
+            <form
+              className="space-y-3"
+              onSubmit={handleSubmit(onChangePassword)}
+            >
+              <label className="block">
+                <span className="mb-1 block text-xs font-bold text-stone-600">
+                  New password
+                </span>
+                <input
+                  {...register("newPassword")}
+                  type="password"
+                  autoComplete="new-password"
+                  className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-sm text-stone-800 outline-none transition focus:border-ember-300 focus:bg-white focus:ring-4 focus:ring-ember-100"
+                />
+                {errors.newPassword && (
+                  <span className="mt-1 block text-xs font-semibold text-rose-600">
+                    {errors.newPassword.message}
+                  </span>
+                )}
+              </label>
+
+              <label className="block">
+                <span className="mb-1 block text-xs font-bold text-stone-600">
+                  Current password
+                </span>
+                <input
+                  {...register("password")}
+                  type="password"
+                  autoComplete="current-password"
+                  className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-sm text-stone-800 outline-none transition focus:border-ember-300 focus:bg-white focus:ring-4 focus:ring-ember-100"
+                />
+                {errors.password && (
+                  <span className="mt-1 block text-xs font-semibold text-rose-600">
+                    {errors.password.message}
+                  </span>
+                )}
+              </label>
+
+              <button
+                type="submit"
+                disabled={savingPassword}
+                className="inline-flex items-center gap-2 rounded-xl bg-ember-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-ember-700 disabled:opacity-60"
+              >
+                {savingPassword && <Loader2 size={16} className="animate-spin" />}
+                Update password
+              </button>
+            </form>
+          </section>
         </div>
       )}
-    </div>
-  );
-}
 
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-center justify-between gap-4 rounded-xl px-3 py-2.5 text-sm transition hover:bg-stone-50">
-      <span className="font-semibold text-stone-500">{label}</span>
-      <span className="truncate font-bold text-stone-800">{value}</span>
+      {activeTab === "about" && (
+        <section className="space-y-2 rounded-3xl border border-stone-200/70 bg-white p-5 shadow-soft">
+          <h2 className="mb-3 text-sm font-semibold tracking-wide text-stone-900 uppercase">
+            About
+          </h2>
+
+          <Row label="Following" value={String(profile.followingCount ?? 0)} />
+          <Row label="Followers" value={String(profile.followersCount ?? 0)} />
+          {profile.createdAt && (
+            <Row label="Joined" value={fullDate(profile.createdAt)} />
+          )}
+          {profile.dateOfBirth && (
+            <Row
+              label="Date of birth"
+              value={new Date(profile.dateOfBirth).toLocaleDateString(undefined, {
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+              })}
+            />
+          )}
+          {profile.gender && (
+            <Row
+              label="Gender"
+              value={profile.gender === "male" ? "Male" : "Female"}
+            />
+          )}
+          {isOwnProfile && <Row label="Email" value={profile.email || "-"} />}
+          <Row label="Username" value={`@${profile.username}`} />
+          <Row label="Full name" value={profile.name} />
+        </section>
+      )}
+
+      {activeTab === "saved" && (
+        <div className="space-y-4">
+          {saved.map((post) => (
+            <PostCard
+              key={post._id}
+              post={post}
+              currentUserId={me?._id}
+              onDeleted={(deletedId) =>
+                setSaved((current) =>
+                  current.filter((item) => item._id !== deletedId),
+                )
+              }
+            />
+          ))}
+
+          {!loadingSaved && saved.length === 0 && (
+            <EmptyState
+              icon={Bookmark}
+              title="Nothing saved yet"
+              description="Tap the bookmark icon on any post to keep it here."
+            />
+          )}
+
+          {loadingSaved && <Loader label="Loading saved posts..." />}
+        </div>
+      )}
+
+      {activeTab === "posts" && (
+        <div className="space-y-4">
+          {posts.map((post) => (
+            <PostCard
+              key={post._id}
+              post={post}
+              currentUserId={me?._id}
+              onUpdated={(updated) =>
+                setPosts((current) =>
+                  current.map((item) =>
+                    item._id === updated._id ? { ...item, ...updated } : item,
+                  ),
+                )
+              }
+              onDeleted={(deletedId) =>
+                setPosts((current) =>
+                  current.filter((item) => item._id !== deletedId),
+                )
+              }
+            />
+          ))}
+
+          {!loadingPosts && posts.length === 0 && (
+            <EmptyState
+              icon={FileText}
+              title="No posts yet"
+              description={
+                isOwnProfile
+                  ? "Share your first post from the feed."
+                  : "This account has not posted anything yet."
+              }
+            />
+          )}
+
+          {loadingPosts && <Loader label="Loading posts..." />}
+
+          {!loadingPosts && page < totalPages && (
+            <button
+              type="button"
+              onClick={() => void loadPosts(page + 1)}
+              className="w-full rounded-2xl border border-stone-200/70 bg-white py-3 text-sm font-semibold text-stone-600 shadow-soft transition hover:text-ember-700"
+            >
+              Load more posts
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

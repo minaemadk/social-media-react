@@ -1,53 +1,54 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, Link } from "react-router-dom";
 import {
-  ArrowLeft,
-  Bookmark,
-  Globe,
-  Loader2,
-  Lock,
-  MessageCircle,
-  Share2,
-  ThumbsUp,
   Users,
+  ThumbsUp,
+  Share2,
+  MessageCircle,
+  Lock,
+  Loader2,
+  Globe,
+  Bookmark,
+  ArrowLeft,
 } from "lucide-react";
 import toast from "react-hot-toast";
-import { singlePost, likePost, bookmarkPost, sharePost } from "../serives/PostServies";
-import { getApiError } from "../serives/api";
-import type { IPost } from "../types/postsType";
-import { cn, plural, timeAgo } from "../utils/format";
-import Avatar from "../components/Avatar";
-import CommentSection from "../components/Comments";
-import PostDetailsSkeleton from "../Skealton/PostDetailsSkeleton";
-import EmptyState from "../components/EmptyState";
-import Modal from "../components/Modal";
 import { useAuth } from "../context/AuthContext";
+import Modal from "../components/Modal";
+import EmptyState from "../components/EmptyState";
+import PostDetailsSkeleton from "../Skealton/PostDetailsSkeleton";
+import CommentSection from "../components/Comments";
+import Avatar from "../components/Avatar";
+import { cn, plural, timeAgo } from "../utils/format";
+import type { IPost } from "../types/postsType";
+import { getApiError } from "../serives/api";
+import { bookmarkPost, likePost, sharePost, singlePost } from "../serives/PostServies";
 
 const privacyMeta: Record<string, { label: string; icon: typeof Globe }> = {
-  public: { label: "Public", icon: Globe },
-  following: { label: "Followers", icon: Users },
   only_me: { label: "Only me", icon: Lock },
+  following: { label: "Followers", icon: Users },
+  public: { label: "Public", icon: Globe },
 };
 
 export default function PostDetails() {
-  const { id } = useParams();
-  const navigate = useNavigate();
   const { user } = useAuth();
-  const [post, setPost] = useState<IPost | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [busyLike, setBusyLike] = useState(false);
-  const [busyBookmark, setBusyBookmark] = useState(false);
-  const [shareOpen, setShareOpen] = useState(false);
-  const [shareText, setShareText] = useState("");
+  const navigate = useNavigate();
+  const { id } = useParams();
+
   const [sharing, setSharing] = useState(false);
+  const [shareText, setShareText] = useState("");
+  const [shareOpen, setShareOpen] = useState(false);
+  const [busyBookmark, setBusyBookmark] = useState(false);
+  const [busyLike, setBusyLike] = useState(false);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [post, setPost] = useState<IPost | null>(null);
 
   const loadPost = useCallback(async () => {
     if (!id) return;
 
     try {
-      setLoading(true);
       setError("");
+      setLoading(true);
       const result = await singlePost(id);
       setPost(result);
     } catch (err) {
@@ -61,66 +62,18 @@ export default function PostDetails() {
     void loadPost();
   }, [loadPost]);
 
-  async function toggleLike() {
-    if (!post || busyLike) return;
-
-    const liked = Boolean(user?._id && post.likes?.includes(user._id));
-
-    try {
-      setBusyLike(true);
-      const result = await likePost(post._id);
-      setPost((current) =>
-        current
-          ? {
-              ...current,
-              likesCount: result.likesCount,
-              likes: result.liked
-                ? [...(current.likes || []), user?._id || ""]
-                : (current.likes || []).filter((item) => item !== user?._id),
-            }
-          : current,
-      );
-      if (result.liked === liked) {
-        // nothing to reconcile
-      }
-    } catch (err) {
-      toast.error(getApiError(err, "Could not update the like."));
-    } finally {
-      setBusyLike(false);
-    }
-  }
-
-  async function toggleBookmark() {
-    if (!post || busyBookmark) return;
-
-    try {
-      setBusyBookmark(true);
-      const result = await bookmarkPost(post._id);
-      setPost((current) =>
-        current ? { ...current, bookmarked: result.bookmarked } : current,
-      );
-      toast.success(
-        result.bookmarked ? "Saved to your bookmarks" : "Removed from bookmarks",
-      );
-    } catch (err) {
-      toast.error(getApiError(err, "Could not update the bookmark."));
-    } finally {
-      setBusyBookmark(false);
-    }
-  }
-
   async function confirmShare() {
     if (!post) return;
 
     try {
       setSharing(true);
       await sharePost(post._id, shareText.trim() || undefined);
+      setShareText("");
+      setShareOpen(false);
+      toast.success("Post shared on your profile");
       setPost((current) =>
         current ? { ...current, sharesCount: current.sharesCount + 1 } : current,
       );
-      toast.success("Post shared on your profile");
-      setShareOpen(false);
-      setShareText("");
     } catch (err) {
       const message = getApiError(err, "Could not share this post.");
       toast.error(
@@ -130,6 +83,54 @@ export default function PostDetails() {
       );
     } finally {
       setSharing(false);
+    }
+  }
+
+  async function toggleBookmark() {
+    if (!post || busyBookmark) return;
+
+    try {
+      setBusyBookmark(true);
+      const result = await bookmarkPost(post._id);
+      toast.success(
+        result.bookmarked ? "Saved to your bookmarks" : "Removed from bookmarks",
+      );
+      setPost((current) =>
+        current ? { ...current, bookmarked: result.bookmarked } : current,
+      );
+    } catch (err) {
+      toast.error(getApiError(err, "Could not update the bookmark."));
+    } finally {
+      setBusyBookmark(false);
+    }
+  }
+
+  async function toggleLike() {
+    if (!post || busyLike) return;
+
+    const liked = Boolean(user?._id && post.likes?.includes(user._id));
+
+    try {
+      setBusyLike(true);
+      const result = await likePost(post._id);
+      if (result.liked === liked) {
+        // nothing to reconcile
+      }
+      setPost((current) =>
+        current
+          ? {
+              ...current,
+              likes: result.liked
+                ? [...(current.likes || []), user?._id || ""]
+                : (current.likes || []).filter((item) => item !== user?._id),
+              likesCount: result.likesCount,
+            }
+          : current,
+      );
+    } catch (err) {
+      toast.error(getApiError(err, "Could not update the like."));
+    } finally {
+      setBusyLike(false);
     }
   }
 
@@ -156,11 +157,11 @@ export default function PostDetails() {
     );
   }
 
-  const liked = Boolean(user?._id && post.likes?.includes(user._id));
+  const heroText = post.body || post.sharedPost?.body || "";
+  const heroImage = post.image || post.sharedPost?.image;
   const privacy = privacyMeta[post.privacy] || privacyMeta.public;
   const PrivacyIcon = privacy.icon;
-  const heroImage = post.image || post.sharedPost?.image;
-  const heroText = post.body || post.sharedPost?.body || "";
+  const liked = Boolean(user?._id && post.likes?.includes(user._id));
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -191,12 +192,12 @@ export default function PostDetails() {
             />
           ) : (
             <>
-              <span className="pointer-events-none absolute top-4 left-6 text-8xl leading-none font-black text-white/10 select-none">
-                &ldquo;
-              </span>
               <p className="max-w-xl px-10 py-14 text-center text-xl leading-relaxed font-semibold whitespace-pre-line text-white/95">
                 {heroText || "Shared post"}
               </p>
+              <span className="pointer-events-none absolute top-4 left-6 text-8xl leading-none font-black text-white/10 select-none">
+                &ldquo;
+              </span>
             </>
           )}
         </div>
@@ -262,12 +263,6 @@ export default function PostDetails() {
                   </div>
                 </div>
 
-                {post.sharedPost.body && (
-                  <p className="px-3 pb-3 text-sm leading-6 text-stone-700">
-                    {post.sharedPost.body}
-                  </p>
-                )}
-
                 {post.sharedPost.image && (
                   <img
                     src={post.sharedPost.image}
@@ -275,52 +270,30 @@ export default function PostDetails() {
                     className="max-h-72 w-full object-cover"
                   />
                 )}
+
+                {post.sharedPost.body && (
+                  <p className="px-3 pb-3 text-sm leading-6 text-stone-700">
+                    {post.sharedPost.body}
+                  </p>
+                )}
               </div>
             )}
 
             <div className="flex items-center justify-between text-sm font-semibold text-stone-500">
+              <span className="flex gap-3">
+                <span>{plural(post.sharesCount, "share")}</span>
+                <span>{plural(post.commentsCount, "comment")}</span>
+              </span>
+
               <span className="flex items-center gap-1.5">
                 <span className="grid h-5 w-5 place-items-center rounded-full bg-linear-to-br from-ember-500 to-amber-500">
                   <ThumbsUp size={11} className="text-white" fill="white" />
                 </span>
                 {plural(post.likesCount, "like")}
               </span>
-
-              <span className="flex gap-3">
-                <span>{plural(post.commentsCount, "comment")}</span>
-                <span>{plural(post.sharesCount, "share")}</span>
-              </span>
             </div>
 
             <div className="flex items-center gap-1 border-y border-stone-100 py-1.5">
-              <button
-                type="button"
-                onClick={toggleLike}
-                disabled={busyLike}
-                className={cn(
-                  "flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold transition",
-                  liked
-                    ? "text-ember-600 hover:bg-ember-50"
-                    : "text-stone-600 hover:bg-stone-50",
-                )}
-              >
-                {busyLike ? (
-                  <Loader2 size={17} className="animate-spin" />
-                ) : (
-                  <ThumbsUp size={17} fill={liked ? "currentColor" : "none"} />
-                )}
-                {liked ? "Liked" : "Like"}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShareOpen(true)}
-                className="flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold text-stone-600 transition hover:bg-stone-50"
-              >
-                <Share2 size={17} />
-                Share
-              </button>
-
               <button
                 type="button"
                 onClick={toggleBookmark}
@@ -342,11 +315,39 @@ export default function PostDetails() {
                 )}
                 Save
               </button>
+
+              <button
+                type="button"
+                onClick={() => setShareOpen(true)}
+                className="flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold text-stone-600 transition hover:bg-stone-50"
+              >
+                <Share2 size={17} />
+                Share
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleLike}
+                disabled={busyLike}
+                className={cn(
+                  "flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold transition",
+                  liked
+                    ? "text-ember-600 hover:bg-ember-50"
+                    : "text-stone-600 hover:bg-stone-50",
+                )}
+              >
+                {busyLike ? (
+                  <Loader2 size={17} className="animate-spin" />
+                ) : (
+                  <ThumbsUp size={17} fill={liked ? "currentColor" : "none"} />
+                )}
+                {liked ? "Liked" : "Like"}
+              </button>
             </div>
 
             <CommentSection
-              postId={post._id}
               commentsCount={post.commentsCount}
+              postId={post._id}
               onCountChange={(count) =>
                 setPost((current) =>
                   current ? { ...current, commentsCount: count } : current,
@@ -359,19 +360,11 @@ export default function PostDetails() {
 
       <Modal
         open={shareOpen}
-        title="Share this post"
-        description="It will appear on your profile as a shared post."
         onClose={() => setShareOpen(false)}
+        description="It will appear on your profile as a shared post."
+        title="Share this post"
         footer={
           <>
-            <button
-              type="button"
-              onClick={() => setShareOpen(false)}
-              className="rounded-xl px-4 py-2 text-sm font-bold text-stone-600 transition hover:bg-stone-100"
-            >
-              Cancel
-            </button>
-
             <button
               type="button"
               onClick={confirmShare}
@@ -381,13 +374,21 @@ export default function PostDetails() {
               {sharing && <Loader2 size={16} className="animate-spin" />}
               Share now
             </button>
+
+            <button
+              type="button"
+              onClick={() => setShareOpen(false)}
+              className="rounded-xl px-4 py-2 text-sm font-bold text-stone-600 transition hover:bg-stone-100"
+            >
+              Cancel
+            </button>
           </>
         }
       >
         <textarea
           value={shareText}
-          onChange={(event) => setShareText(event.target.value)}
           rows={3}
+          onChange={(event) => setShareText(event.target.value)}
           placeholder="Say something about this post (optional)"
           className="w-full resize-none rounded-2xl border border-stone-200 bg-stone-50 px-3.5 py-3 text-sm leading-6 text-stone-800 outline-none transition placeholder:text-stone-400 focus:border-ember-300 focus:bg-white focus:ring-4 focus:ring-ember-100"
         />

@@ -1,4 +1,3 @@
-import { useRef, useState } from "react";
 import {
   Camera,
   Globe,
@@ -8,47 +7,48 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { useRef, useState } from "react";
 import toast from "react-hot-toast";
+import Avatar from "../components/Avatar";
+import { useAuth } from "../context/AuthContext";
 import { CreatePosts } from "../serives/PostServies";
 import { getApiError } from "../serives/api";
-import { useAuth } from "../context/AuthContext";
 import type { IPost } from "../types/postsType";
 import { autoGrow, cn } from "../utils/format";
-import Avatar from "../components/Avatar";
-
-const audiences = [
-  { value: "public", label: "Public", icon: Globe },
-  { value: "following", label: "Followers", icon: Users },
-  { value: "only_me", label: "Only me", icon: Lock },
-];
 
 interface AddPostProps {
   onCreated?: (post: IPost) => void;
 }
 
+const audiences = [
+  { value: "only_me", label: "Only me", icon: Lock },
+  { value: "following", label: "Followers", icon: Users },
+  { value: "public", label: "Public", icon: Globe },
+];
+
 export default function AddPost({ onCreated }: AddPostProps) {
-  const { user } = useAuth();
-  const [name, setName] = useState<string>("");
-  const [photo, setPhoto] = useState<File | null>(null);
-  const [imageUrl, setImageUrl] = useState<string>("");
-  const [privacy, setPrivacy] = useState("public");
-  const [isloading, setIsloading] = useState<boolean>(false);
-  const [focused, setFocused] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const [focused, setFocused] = useState(false);
+  const [isloading, setIsloading] = useState<boolean>(false);
+  const [privacy, setPrivacy] = useState("public");
+  const [imageUrl, setImageUrl] = useState<string>("");
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [name, setName] = useState<string>("");
+  const { user } = useAuth();
+
+  function reset() {
+    setPrivacy("public");
+    setImageUrl("");
+    setPhoto(null);
+    setName("");
+    if (textareaRef.current) textareaRef.current.style.height = "auto";
+  }
 
   function handlePhoto(file?: File) {
     if (!file) return;
 
-    setPhoto(file);
     setImageUrl(URL.createObjectURL(file));
-  }
-
-  function reset() {
-    setName("");
-    setPhoto(null);
-    setImageUrl("");
-    setPrivacy("public");
-    if (textareaRef.current) textareaRef.current.style.height = "auto";
+    setPhoto(file);
   }
 
   async function postAdd() {
@@ -58,16 +58,16 @@ export default function AddPost({ onCreated }: AddPostProps) {
     }
 
     const formdata = new FormData();
-    if (name.trim()) formdata.append("body", name.trim());
-    if (photo) formdata.append("image", photo);
     formdata.append("privacy", privacy);
+    if (photo) formdata.append("image", photo);
+    if (name.trim()) formdata.append("body", name.trim());
 
     try {
       setIsloading(true);
       const post = await CreatePosts(formdata);
-      toast.success("Post published");
-      reset();
       onCreated?.(post);
+      reset();
+      toast.success("Post published");
     } catch (error) {
       toast.error(getApiError(error, "Could not publish this post."));
     } finally {
@@ -84,10 +84,6 @@ export default function AddPost({ onCreated }: AddPostProps) {
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="truncate text-sm font-bold text-slate-900">
-              {user?.name || "Root Posts member"}
-            </p>
-
             <select
               value={privacy}
               onChange={(event) => setPrivacy(event.target.value)}
@@ -100,13 +96,17 @@ export default function AddPost({ onCreated }: AddPostProps) {
                 </option>
               ))}
             </select>
+
+            <p className="truncate text-sm font-bold text-slate-900">
+              {user?.name || "Root Posts member"}
+            </p>
           </div>
 
           <textarea
             ref={textareaRef}
             value={name}
-            onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
+            onFocus={() => setFocused(true)}
             onChange={(event) => {
               setName(event.target.value);
               autoGrow(event.target);
@@ -120,38 +120,27 @@ export default function AddPost({ onCreated }: AddPostProps) {
 
       {imageUrl && (
         <div className="relative mt-3 overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
-          <img
-            src={imageUrl}
-            alt="Preview"
-            className="max-h-80 w-full object-contain"
-          />
-
           <button
             type="button"
             onClick={() => {
-              setPhoto(null);
               setImageUrl("");
+              setPhoto(null);
             }}
             className="absolute top-2.5 right-2.5 grid h-8 w-8 place-items-center rounded-xl bg-ink/80 text-white backdrop-blur-sm transition hover:bg-rose-600"
             aria-label="Remove photo"
           >
             <X size={14} />
           </button>
+
+          <img
+            src={imageUrl}
+            alt="Preview"
+            className="max-h-80 w-full object-contain"
+          />
         </div>
       )}
 
       <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3">
-        <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200/70 bg-slate-50/70 px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:border-moss-500/40 hover:bg-moss-50 hover:text-moss-700">
-          <Camera size={17} className="text-moss-600" />
-          Photo
-          <input
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={(event) => handlePhoto(event.target.files?.[0])}
-          />
-        </label>
-
         <button
           type="button"
           onClick={postAdd}
@@ -167,6 +156,17 @@ export default function AddPost({ onCreated }: AddPostProps) {
           )}
           {isloading ? "Posting..." : "Post"}
         </button>
+
+        <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200/70 bg-slate-50/70 px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:border-moss-500/40 hover:bg-moss-50 hover:text-moss-700">
+          <Camera size={17} className="text-moss-600" />
+          Photo
+          <input
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(event) => handlePhoto(event.target.files?.[0])}
+          />
+        </label>
       </div>
     </div>
   );

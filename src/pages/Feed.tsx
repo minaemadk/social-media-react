@@ -1,219 +1,154 @@
-import { useCallback, useEffect, useState } from "react";
-import { Flame, RotateCw, UserCheck } from "lucide-react";
-import toast from "react-hot-toast";
-import PostCard from "../components/PostCard";
-import Sidebar from "../components/Sidebar";
-import SuggestionsSidebar from "../components/SuggestionsSidebar";
-import AddPost from "./AddPost";
-import PostSkeleton from "../Skealton/postskalton";
-import EmptyState from "../components/EmptyState";
-import Loader from "../components/Loader";
-import allPosts, { feedPosts } from "../serives/PostServies";
-import { getApiError } from "../serives/api";
-import type { IPost } from "../types/postsType";
-import { useAuth } from "../context/AuthContext";
-import { cn } from "../utils/format";
+import { useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Link, useNavigate } from "react-router-dom";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import {
+  ArrowRightToLine,
+  AtSign,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Loader2,
+} from "lucide-react";
+import { LoginData } from "../serives/AuthServies";
 
-type Tab = "for-you" | "following";
+const schema = z.object({
+  email: z.string().min(1, "Email is required").email("Enter a valid email"),
+  password: z
+    .string()
+    .min(8, "Password must be at least 8 characters")
+    .regex(
+      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])/,
+      "Use an uppercase letter, a lowercase letter, a number and a symbol",
+    ),
+});
 
-export default function Feed() {
-  const { user } = useAuth();
-  const [tab, setTab] = useState<Tab>("for-you");
-  const [posts, setPosts] = useState<IPost[]>([]);
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState("");
+type LoginForm = z.infer<typeof schema>;
 
-  const load = useCallback(
-    async (nextPage: number, activeTab: Tab) => {
-      try {
-        if (nextPage === 1) setLoading(true);
-        else setLoadingMore(true);
+export default function Login() {
+  const [loginloading, setIsLoginloading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const nav = useNavigate();
 
-        setError("");
-        const result =
-          activeTab === "following"
-            ? await feedPosts("following", nextPage, 10)
-            : await allPosts(nextPage, 10);
+  const {
+    handleSubmit,
+    register,
+    formState: { errors },
+  } = useForm<LoginForm>({
+    defaultValues: { password: "", email: "" },
+    mode: "all",
+    resolver: zodResolver(schema),
+  });
 
-        setPosts((current) =>
-          nextPage === 1 ? result.posts : [...current, ...result.posts],
-        );
-        setPage(nextPage);
-        setTotalPages(result.pagination?.numberOfPages || 1);
-      } catch (err) {
-        const message = getApiError(err, "Could not load the feed.");
-        setError(message);
-        if (nextPage > 1) toast.error(message);
-      } finally {
-        setLoading(false);
-        setLoadingMore(false);
-      }
-    },
-    [],
-  );
-
-  useEffect(() => {
-    void load(1, tab);
-  }, [load, tab]);
+  function signin(data: LoginForm) {
+    void LoginData(data, nav, setIsLoginloading);
+  }
 
   return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-      <aside className="hidden lg:col-span-3 lg:block">
-        <div className="sticky top-24">
-          <Sidebar />
-        </div>
-      </aside>
+    <div className="w-full max-w-md animate-fade-up">
+      <div className="mb-6 text-center">
+        <span className="inline-flex items-center rounded-full bg-ember-50 px-3 py-1 text-[11px] font-bold tracking-wider text-ember-700 uppercase ring-1 ring-ember-200">
+          Member Sign In
+        </span>
+        <h1 className="font-display mt-3 text-[2.1rem] leading-tight font-bold text-ink sm:text-[2.35rem]">
+          Welcome back
+        </h1>
+        <p className="mt-1.5 text-sm text-slate-500">
+          Sign in to pick up where you left off.
+        </p>
+      </div>
 
-      <main className="space-y-5 lg:col-span-6">
-        <section className="rounded-3xl border border-slate-200/80 bg-linear-to-br from-white via-white to-ember-50/50 p-5 shadow-soft">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-moss-50 px-2.5 py-1 text-[11px] font-bold tracking-wider text-moss-700 uppercase ring-1 ring-moss-100">
-              <span className="h-1.5 w-1.5 rounded-full bg-moss-500" />
-              {new Date().toLocaleDateString(undefined, {
-                weekday: "short",
-                month: "short",
-                day: "numeric",
-              })}
-            </span>
-            <span className="text-xs font-medium text-slate-400">
-              Builder Feed
-            </span>
-          </div>
-          <h1 className="font-display mt-3 text-[1.65rem] leading-tight font-bold text-ink">
-            Good to see you, {user?.name?.split(" ")[0] || "Mina"}
-          </h1>
-        </section>
+      <form
+        className="relative space-y-4 overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-6 shadow-card"
+        onSubmit={handleSubmit(signin)}
+      >
+        <div className="absolute inset-x-0 top-0 h-1 bg-linear-to-r from-ember-600 via-ember-400 to-moss-500" />
 
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex rounded-2xl border border-slate-200/80 bg-white p-1 shadow-soft">
-            <button
-              type="button"
-              onClick={() => setTab("for-you")}
-              className={cn(
-                "flex items-center gap-2 rounded-xl px-3.5 py-2 text-[13px] font-semibold transition sm:px-4 sm:text-sm",
-                tab === "for-you"
-                  ? "bg-ink text-white shadow-sm"
-                  : "text-slate-600 hover:bg-slate-50 hover:text-ink",
-              )}
-            >
-              <Flame size={16} />
-              For you
-            </button>
+        <label className="block pt-1">
+          <span className="mb-1.5 block text-xs font-bold tracking-wide text-slate-600 uppercase">
+            Email
+          </span>
 
-            <button
-              type="button"
-              onClick={() => setTab("following")}
-              className={cn(
-                "flex items-center gap-2 rounded-xl px-3.5 py-2 text-[13px] font-semibold transition sm:px-4 sm:text-sm",
-                tab === "following"
-                  ? "bg-ink text-white shadow-sm"
-                  : "text-slate-600 hover:bg-slate-50 hover:text-ink",
-              )}
-            >
-              <UserCheck size={16} />
-              Following
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => void load(1, tab)}
-            className="ml-auto inline-flex items-center gap-2 rounded-2xl border border-slate-200/80 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 shadow-soft transition hover:border-ember-300 hover:text-ember-600"
-          >
-            <RotateCw size={15} className={cn(loading && "animate-spin")} />
-            <span className="hidden sm:inline">Refresh</span>
-          </button>
-        </div>
-
-        <AddPost
-          onCreated={(post) => {
-            setPosts((current) => [post, ...current]);
-          }}
-        />
-
-        {loading && (
-          <>
-            <PostSkeleton />
-            <PostSkeleton />
-          </>
-        )}
-
-        {!loading && error && (
-          <EmptyState
-            icon={RotateCw}
-            title="We could not load the feed"
-            description={error}
-            action={
-              <button
-                type="button"
-                onClick={() => void load(1, tab)}
-                className="rounded-xl bg-ember-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-ember-700"
-              >
-                Try again
-              </button>
-            }
-          />
-        )}
-
-        {!loading && !error && posts.length === 0 && (
-          <EmptyState
-            icon={Flame}
-            title={
-              tab === "following"
-                ? "Nothing from people you follow yet"
-                : "No posts yet"
-            }
-            description={
-              tab === "following"
-                ? "Follow a few classmates from the suggestions and their posts will show up here."
-                : "Be the first one to share something with the community."
-            }
-          />
-        )}
-
-        {!loading &&
-          posts.map((post) => (
-            <PostCard
-              key={post._id}
-              post={post}
-              currentUserId={user?._id}
-              onDeleted={(id) =>
-                setPosts((current) => current.filter((item) => item._id !== id))
-              }
-              onUpdated={(updated) =>
-                setPosts((current) =>
-                  current.map((item) =>
-                    item._id === updated._id ? { ...item, ...updated } : item,
-                  ),
-                )
-              }
+          <div className="relative">
+            <AtSign
+              size={17}
+              className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-400"
             />
-          ))}
+            <input
+              {...register("email")}
+              type="email"
+              autoComplete="email"
+              placeholder="minaemad00100@gmail.com"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/80 py-3 pr-3.5 pl-10 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-ember-400 focus:bg-white focus:ring-4 focus:ring-ember-100"
+            />
+          </div>
 
-        {!loading && page < totalPages && (
-          <button
-            type="button"
-            onClick={() => void load(page + 1, tab)}
-            disabled={loadingMore}
-            className="w-full rounded-2xl border border-slate-200/80 bg-white py-3 text-sm font-semibold text-slate-700 shadow-soft transition hover:border-ember-300 hover:text-ember-600 disabled:opacity-60"
+          {errors.email && (
+            <span className="mt-1.5 block text-xs font-semibold text-rose-600">
+              {errors.email.message}
+            </span>
+          )}
+        </label>
+
+        <label className="block">
+          <span className="mb-1.5 block text-xs font-bold tracking-wide text-slate-600 uppercase">
+            Password
+          </span>
+
+          <div className="relative">
+            <KeyRound
+              size={17}
+              className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-400"
+            />
+            <input
+              {...register("password")}
+              type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
+              placeholder="••••••••••••"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/80 py-3 pr-11 pl-10 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-ember-400 focus:bg-white focus:ring-4 focus:ring-ember-100"
+            />
+
+            <button
+              type="button"
+              onClick={() => setShowPassword((value) => !value)}
+              className="absolute top-1/2 right-2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+            >
+              {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          </div>
+
+          {errors.password && (
+            <span className="mt-1.5 block text-xs font-semibold text-rose-600">
+              {errors.password.message}
+            </span>
+          )}
+        </label>
+
+        <button
+          type="submit"
+          disabled={loginloading}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-ink py-3 text-sm font-semibold text-white shadow-soft transition hover:bg-ember-600 active:scale-[0.99] disabled:opacity-60"
+        >
+          {loginloading ? (
+            <Loader2 size={17} className="animate-spin" />
+          ) : (
+            <ArrowRightToLine size={17} />
+          )}
+          {loginloading ? "Signing in..." : "Sign in"}
+        </button>
+
+        <p className="pt-1 text-center text-sm text-slate-500">
+          New to Root Posts?{" "}
+          <Link
+            to="/register"
+            className="font-semibold text-ember-600 hover:underline"
           >
-            {loadingMore ? (
-              <Loader label="Loading more posts..." />
-            ) : (
-              "Load more posts"
-            )}
-          </button>
-        )}
-      </main>
-
-      <aside className="hidden lg:col-span-3 lg:block">
-        <div className="sticky top-24">
-          <SuggestionsSidebar />
-        </div>
-      </aside>
+            Create an account
+          </Link>
+        </p>
+      </form>
     </div>
   );
 }

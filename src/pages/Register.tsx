@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
+import { Link, useNavigate } from "react-router-dom";
 import { z } from "zod";
 import {
   AtSign,
@@ -18,20 +18,16 @@ import {
 } from "lucide-react";
 import RegisterData from "../serives/AuthServies";
 
+const labelClass =
+  "mb-1.5 block text-xs font-bold tracking-wide text-slate-600 uppercase";
+const fieldClass =
+  "w-full rounded-xl border border-slate-200 bg-slate-50/80 py-3 pr-3.5 pl-10 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-ember-400 focus:bg-white focus:ring-4 focus:ring-ember-100";
+const iconClass =
+  "pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-400";
+
 const schema = z
   .object({
-    name: z
-      .string()
-      .min(3, "Name must be at least 3 characters")
-      .max(30, "Name is too long"),
-    username: z
-      .string()
-      .min(4, "Username must be at least 4 characters")
-      .max(20, "Username is too long")
-      .regex(/^[a-zA-Z0-9_]+$/, "Use letters, numbers and _ only"),
-    email: z.string().min(1, "Email is required").email("Enter a valid email"),
-    gender: z.string().min(1, "Choose a gender"),
-    dateOfBirth: z.string().min(1, "Choose your date of birth"),
+    rePassword: z.string().min(1, "Confirm your password"),
     password: z
       .string()
       .min(8, "Password must be at least 8 characters")
@@ -39,7 +35,18 @@ const schema = z
         /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])/,
         "Use an uppercase letter, a lowercase letter, a number and a symbol",
       ),
-    rePassword: z.string().min(1, "Confirm your password"),
+    dateOfBirth: z.string().min(1, "Choose your date of birth"),
+    gender: z.string().min(1, "Choose a gender"),
+    email: z.string().min(1, "Email is required").email("Enter a valid email"),
+    username: z
+      .string()
+      .min(4, "Username must be at least 4 characters")
+      .max(20, "Username is too long")
+      .regex(/^[a-zA-Z0-9_]+$/, "Use letters, numbers and _ only"),
+    name: z
+      .string()
+      .min(3, "Name must be at least 3 characters")
+      .max(30, "Name is too long"),
   })
   .refine((data) => data.password === data.rePassword, {
     message: "The passwords do not match",
@@ -48,23 +55,16 @@ const schema = z
 
 type RegisterForm = z.infer<typeof schema>;
 
-const fieldClass =
-  "w-full rounded-xl border border-slate-200 bg-slate-50/80 py-3 pr-3.5 pl-10 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-ember-400 focus:bg-white focus:ring-4 focus:ring-ember-100";
-const labelClass =
-  "mb-1.5 block text-xs font-bold tracking-wide text-slate-600 uppercase";
-const iconClass =
-  "pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-400";
-
 export default function Register() {
-  const [isloading, setIsloading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [showRePassword, setShowRePassword] = useState(false);
   const navigate = useNavigate();
+  const [showRePassword, setShowRePassword] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [isloading, setIsloading] = useState(false);
 
   const {
-    handleSubmit,
-    register,
     formState: { errors },
+    register,
+    handleSubmit,
   } = useForm<RegisterForm>({
     defaultValues: {
       name: "",
@@ -75,8 +75,8 @@ export default function Register() {
       password: "",
       rePassword: "",
     },
-    resolver: zodResolver(schema),
     mode: "all",
+    resolver: zodResolver(schema),
   });
 
   function signup(userdata: RegisterForm) {
@@ -98,30 +98,12 @@ export default function Register() {
       </div>
 
       <form
-        className="relative space-y-4 overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-6 shadow-card"
         onSubmit={handleSubmit(signup)}
+        className="relative space-y-4 overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-6 shadow-card"
       >
         <div className="absolute inset-x-0 top-0 h-1 bg-linear-to-r from-moss-500 via-ember-400 to-ember-600" />
 
         <div className="grid gap-4 pt-1 sm:grid-cols-2">
-          <label className="block">
-            <span className={labelClass}>Full name</span>
-            <div className="relative">
-              <User size={16} className={iconClass} />
-              <input
-                {...register("name")}
-                type="text"
-                placeholder="Mina Emad"
-                className={fieldClass}
-              />
-            </div>
-            {errors.name && (
-              <span className="mt-1.5 block text-xs font-semibold text-rose-600">
-                {errors.name.message}
-              </span>
-            )}
-          </label>
-
           <label className="block">
             <span className={labelClass}>Username</span>
             <div className="relative">
@@ -136,6 +118,24 @@ export default function Register() {
             {errors.username && (
               <span className="mt-1.5 block text-xs font-semibold text-rose-600">
                 {errors.username.message}
+              </span>
+            )}
+          </label>
+
+          <label className="block">
+            <span className={labelClass}>Full name</span>
+            <div className="relative">
+              <User size={16} className={iconClass} />
+              <input
+                {...register("name")}
+                type="text"
+                placeholder="Mina Emad"
+                className={fieldClass}
+              />
+            </div>
+            {errors.name && (
+              <span className="mt-1.5 block text-xs font-semibold text-rose-600">
+                {errors.name.message}
               </span>
             )}
           </label>
@@ -162,23 +162,6 @@ export default function Register() {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
-            <span className={labelClass}>Gender</span>
-            <div className="relative">
-              <Users size={16} className={iconClass} />
-              <select {...register("gender")} className={fieldClass}>
-                <option value="">Select gender</option>
-                <option value="male">Male</option>
-                <option value="female">Female</option>
-              </select>
-            </div>
-            {errors.gender && (
-              <span className="mt-1.5 block text-xs font-semibold text-rose-600">
-                {errors.gender.message}
-              </span>
-            )}
-          </label>
-
-          <label className="block">
             <span className={labelClass}>Date of birth</span>
             <div className="relative">
               <Calendar size={16} className={iconClass} />
@@ -194,36 +177,26 @@ export default function Register() {
               </span>
             )}
           </label>
-        </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
-            <span className={labelClass}>Password</span>
+            <span className={labelClass}>Gender</span>
             <div className="relative">
-              <KeyRound size={16} className={iconClass} />
-              <input
-                {...register("password")}
-                type={showPassword ? "text" : "password"}
-                autoComplete="new-password"
-                placeholder="••••••••"
-                className={`${fieldClass} pr-10`}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((value) => !value)}
-                className="absolute top-1/2 right-2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-                aria-label={showPassword ? "Hide password" : "Show password"}
-              >
-                {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-              </button>
+              <Users size={16} className={iconClass} />
+              <select {...register("gender")} className={fieldClass}>
+                <option value="">Select gender</option>
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+              </select>
             </div>
-            {errors.password && (
+            {errors.gender && (
               <span className="mt-1.5 block text-xs font-semibold text-rose-600">
-                {errors.password.message}
+                {errors.gender.message}
               </span>
             )}
           </label>
+        </div>
 
+        <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
             <span className={labelClass}>Confirm password</span>
             <div className="relative">
@@ -247,6 +220,33 @@ export default function Register() {
             {errors.rePassword && (
               <span className="mt-1.5 block text-xs font-semibold text-rose-600">
                 {errors.rePassword.message}
+              </span>
+            )}
+          </label>
+
+          <label className="block">
+            <span className={labelClass}>Password</span>
+            <div className="relative">
+              <KeyRound size={16} className={iconClass} />
+              <input
+                {...register("password")}
+                type={showPassword ? "text" : "password"}
+                autoComplete="new-password"
+                placeholder="••••••••"
+                className={`${fieldClass} pr-10`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((value) => !value)}
+                className="absolute top-1/2 right-2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+              </button>
+            </div>
+            {errors.password && (
+              <span className="mt-1.5 block text-xs font-semibold text-rose-600">
+                {errors.password.message}
               </span>
             )}
           </label>
